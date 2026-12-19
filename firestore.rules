@@ -1,0 +1,739 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email == 'huzaifahabib831@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidQualification(q) {
+      return q is string && q in ['O_LEVEL', 'IGCSE', 'AS_LEVEL', 'A_LEVEL', 'UNSET'];
+    }
+
+    function isValidActiveQualification(q) {
+      return q is string && q in ['O_LEVEL', 'IGCSE', 'AS_LEVEL', 'A_LEVEL'];
+    }
+
+    function isValidPublicationStatus(s) {
+      return s is string && s in ['AUTHORISED', 'REFERENCE_ONLY', 'RESTRICTED'];
+    }
+
+    function isStringListBounded(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 128));
+    }
+
+    // -------------------------------------------------------------------------
+    // Pillar 2: Entity Validation Blueprints (Verbatim sync with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'qualification',
+          'selectedSubjects',
+          'onboardingCompleted',
+          'theme',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'qualification',
+          'selectedSubjects',
+          'onboardingCompleted',
+          'theme',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 100
+        && isValidQualification(data.qualification)
+        && isStringListBounded(data.selectedSubjects, 20)
+        && data.onboardingCompleted is bool
+        && data.theme is string && data.theme in ['light', 'dark']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'itemId', 'itemType', 'subjectCode', 'title', 'meta', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'itemId', 'itemType', 'subjectCode', 'title', 'meta', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && isValidId(data.itemId)
+        && data.itemType is string && data.itemType in ['QUESTION', 'PAPER']
+        && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 16
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.meta is string && data.meta.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAttempt(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'questionId', 'subjectCode', 'topicId', 'status', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'questionId',
+          'subjectCode',
+          'topicId',
+          'status',
+          'selectedOption',
+          'isCorrect',
+          'marksEarned',
+          'marksPossible',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && isValidId(data.questionId)
+        && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 16
+        && data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 64
+        && data.status is string && data.status in ['ATTEMPTED', 'COMPLETED']
+        && (!('selectedOption' in data) || (data.selectedOption is string && data.selectedOption.size() <= 4))
+        && (!('isCorrect' in data) || data.isCorrect is bool)
+        && (!('marksEarned' in data) || (data.marksEarned is number && data.marksEarned >= 0 && data.marksEarned <= 100))
+        && (!('marksPossible' in data) || (data.marksPossible is number && data.marksPossible >= 0 && data.marksPossible <= 100))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPracticeTest(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'title',
+          'qualification',
+          'subjectCode',
+          'topicIds',
+          'questionIds',
+          'status',
+          'timedSeconds',
+          'elapsedSeconds',
+          'scoreEarned',
+          'scorePossible',
+          'correctCount',
+          'totalQuestions',
+          'answers',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'title',
+          'qualification',
+          'subjectCode',
+          'topicIds',
+          'questionIds',
+          'status',
+          'timedSeconds',
+          'elapsedSeconds',
+          'scoreEarned',
+          'scorePossible',
+          'correctCount',
+          'totalQuestions',
+          'answers',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.qualification is string && data.qualification.size() >= 1 && data.qualification.size() <= 32
+        && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 16
+        && isStringListBounded(data.topicIds, 40)
+        && isStringListBounded(data.questionIds, 100)
+        && data.status is string && data.status in ['IN_PROGRESS', 'COMPLETED']
+        && data.timedSeconds is number && data.timedSeconds >= 0 && data.timedSeconds <= 18000
+        && data.elapsedSeconds is number && data.elapsedSeconds >= 0 && data.elapsedSeconds <= 18000
+        && data.scoreEarned is number && data.scoreEarned >= 0 && data.scoreEarned <= 500
+        && data.scorePossible is number && data.scorePossible >= 0 && data.scorePossible <= 500
+        && data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 100
+        && data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 100
+        && data.answers is map && data.answers.keys().size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == adminUid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.grantedBy is string && data.grantedBy.size() >= 3 && data.grantedBy.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSyllabusConfig(data, subjectCode) {
+      return data.keys().hasAll([
+          'subjectCode',
+          'qualification',
+          'name',
+          'levelBreakdown',
+          'description',
+          'active',
+          'topics',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'subjectCode',
+          'qualification',
+          'name',
+          'levelBreakdown',
+          'description',
+          'active',
+          'topics',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isValidId(data.subjectCode)
+        && data.subjectCode == subjectCode
+        && data.subjectCode.size() <= 16
+        && isValidActiveQualification(data.qualification)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.levelBreakdown is string && data.levelBreakdown.size() <= 160
+        && data.description is string && data.description.size() <= 400
+        && data.active is bool
+        && data.topics is list && data.topics.size() <= 80
+        && (data.topics.size() == 0 || data.topics[0] is map)
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 254;
+    }
+
+    function isValidPublicationRule(data, resourceId) {
+      return data.keys().hasAll(['resourceId', 'scope', 'status', 'notes', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['resourceId', 'scope', 'status', 'notes', 'updatedAt', 'updatedBy'])
+        && isValidId(data.resourceId)
+        && data.resourceId == resourceId
+        && data.scope is string && data.scope in ['SUBJECT', 'PAPER', 'QUESTION']
+        && isValidPublicationStatus(data.status)
+        && data.notes is string && data.notes.size() <= 400
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 254;
+    }
+
+    function isValidQuestionOverride(data, questionId) {
+      return data.keys().hasAll([
+          'questionId',
+          'topicId',
+          'topicIds',
+          'subtopic',
+          'msPageNumber',
+          'msMatched',
+          'syllabusStatus',
+          'contentOrigin',
+          'verificationStatus',
+          'publicationStatus',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'questionId',
+          'topicId',
+          'topicIds',
+          'subtopic',
+          'marks',
+          'msPageNumber',
+          'msEndPageNumber',
+          'msMatched',
+          'syllabusStatus',
+          'contentOrigin',
+          'verificationStatus',
+          'publicationStatus',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isValidId(data.questionId)
+        && data.questionId == questionId
+        && data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 64
+        && isStringListBounded(data.topicIds, 8)
+        && data.subtopic is string && data.subtopic.size() <= 160
+        && (!('marks' in data) || (data.marks is number && data.marks >= 0 && data.marks <= 100))
+        && data.msPageNumber is number && data.msPageNumber >= 1 && data.msPageNumber <= 200
+        && (!('msEndPageNumber' in data) || (data.msEndPageNumber is number && data.msEndPageNumber >= 1 && data.msEndPageNumber <= 200))
+        && data.msMatched is bool
+        && data.syllabusStatus is string && data.syllabusStatus in ['CURRENT', 'LEGACY_SYLLABUS']
+        && data.contentOrigin is string && data.contentOrigin in ['AUTHENTIC_PAST_PAPER', 'ORIGINAL_PRACTICE']
+        && data.verificationStatus is string && data.verificationStatus in [
+          'VERIFIED', 'NEEDS_REVIEW', 'PENDING_VERIFICATION', 'AWAITING_TOPIC_VERIFICATION'
+        ]
+        && isValidPublicationStatus(data.publicationStatus)
+        && data.updatedAt is timestamp
+        && data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 254;
+    }
+
+    function isValidQuestionReport(data) {
+      return data.keys().hasAll([
+          'reporterUid',
+          'reporterEmail',
+          'resourceId',
+          'resourceType',
+          'category',
+          'description',
+          'status',
+          'resolutionNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reporterUid',
+          'reporterEmail',
+          'resourceId',
+          'resourceType',
+          'category',
+          'description',
+          'status',
+          'resolutionNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.reporterUid)
+        && data.reporterEmail is string && data.reporterEmail.size() >= 3 && data.reporterEmail.size() <= 254
+        && data.resourceId is string && data.resourceId.size() >= 1 && data.resourceId.size() <= 128
+        && data.resourceType is string && data.resourceType in ['QUESTION', 'PAPER', 'PLATFORM']
+        && data.category is string && data.category in [
+          'WRONG_TOPIC',
+          'WRONG_MARK_SCHEME',
+          'MISSING_DIAGRAM',
+          'COPYRIGHT_CONCERN',
+          'BROKEN_FILE',
+          'OTHER'
+        ]
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 1000
+        && data.status is string && data.status in ['OPEN', 'RESOLVED', 'DISMISSED']
+        && data.resolutionNote is string && data.resolutionNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProcessingJob(data, jobId) {
+      return data.keys().hasAll([
+          'jobId',
+          'fileName',
+          'subjectCode',
+          'status',
+          'attempts',
+          'questionsExtracted',
+          'uncertainCount',
+          'errorMessage',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'jobId',
+          'fileName',
+          'subjectCode',
+          'status',
+          'attempts',
+          'questionsExtracted',
+          'uncertainCount',
+          'errorMessage',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.jobId)
+        && data.jobId == jobId
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 16
+        && data.status is string && data.status in ['QUEUED', 'PROCESSING', 'COMPLETED', 'FAILED', 'DUPLICATE']
+        && data.attempts is number && data.attempts >= 0 && data.attempts <= 10
+        && data.questionsExtracted is number && data.questionsExtracted >= 0 && data.questionsExtracted <= 500
+        && data.uncertainCount is number && data.uncertainCount >= 0 && data.uncertainCount <= 500
+        && data.errorMessage is string && data.errorMessage.size() <= 400
+        && data.createdBy is string && data.createdBy.size() >= 3 && data.createdBy.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsageEvent(data) {
+      return data.keys().hasAll(['userId', 'eventType', 'subjectCode', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'eventType', 'subjectCode', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.eventType is string && data.eventType in ['VIEW_PAPER', 'VIEW_QUESTION', 'COMPLETE_TEST', 'SEARCH']
+        && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 16
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // 1. User Profiles (PII-isolated: owner or admin only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isVerifiedOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'qualification',
+              'selectedSubjects',
+              'onboardingCompleted',
+              'theme',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isVerifiedOwner(userId) || isAdmin());
+
+      // 1a. Bookmarks Subcollection (Master Gate checks parent user doc)
+      match /revision/{entry} {
+        allow read, delete: if isVerifiedOwner(userId);
+        allow create, update: if isVerifiedOwner(userId) && entry == "journal"
+          && incoming().keys().hasOnly(["payload","userId"]) && incoming().userId == userId
+          && incoming().payload is string && incoming().payload.size() <= 700000;
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn()
+          && (
+            (isOwner(userId) && resource.data.userId == request.auth.uid)
+            || isAdmin()
+          );
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(bookmarkId)
+          && isValidBookmark(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(bookmarkId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // 1b. Question Attempts & Completions Subcollection
+      match /attempts/{attemptId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn()
+          && (
+            (isOwner(userId) && resource.data.userId == request.auth.uid)
+            || isAdmin()
+          );
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isValidAttempt(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isValidAttempt(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().questionId == existing().questionId
+          && incoming().subjectCode == existing().subjectCode
+          && incoming().topicId == existing().topicId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isVerifiedOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'selectedOption',
+                'isCorrect',
+                'marksEarned',
+                'marksPossible',
+                'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(attemptId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+
+      // 1c. Practice Test Sessions Subcollection (Terminal state locked on COMPLETED)
+      match /practiceTests/{testId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(testId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn()
+          && (
+            (isOwner(userId) && resource.data.userId == request.auth.uid)
+            || isAdmin()
+          );
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(testId)
+          && isValidPracticeTest(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(testId)
+          && isValidPracticeTest(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin()
+            || (
+              isVerifiedOwner(userId)
+              && existing().status != 'COMPLETED'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'elapsedSeconds',
+                'scoreEarned',
+                'scorePossible',
+                'correctCount',
+                'answers',
+                'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(testId) && (isVerifiedOwner(userId) || isAdmin());
+      }
+    }
+
+    // 2. Admins Registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(adminUid)
+        && isValidAdminRole(incoming(), adminUid)
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(adminUid) && isAdmin();
+    }
+
+    // 3. Syllabus Config (Public catalog read, Admin-only write)
+    match /syllabusConfig/{subjectCode} {
+      allow get: if isValidId(subjectCode);
+      allow list: if resource.data.active is bool;
+      allow create: if isVerifiedUser()
+        && isValidId(subjectCode)
+        && isValidSyllabusConfig(incoming(), subjectCode)
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(subjectCode)
+        && isValidSyllabusConfig(incoming(), subjectCode)
+        && incoming().subjectCode == existing().subjectCode
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'qualification',
+          'name',
+          'levelBreakdown',
+          'description',
+          'active',
+          'topics',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(subjectCode) && isAdmin();
+    }
+
+    // 4. Publication Rules (Public read so catalog honors copyright rights, Admin-only write)
+    match /publicationRules/{resourceId} {
+      allow get: if isValidId(resourceId);
+      allow list: if resource.data.scope in ['SUBJECT', 'PAPER', 'QUESTION'];
+      allow create: if isVerifiedUser()
+        && isValidId(resourceId)
+        && isValidPublicationRule(incoming(), resourceId)
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(resourceId)
+        && isValidPublicationRule(incoming(), resourceId)
+        && incoming().resourceId == existing().resourceId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'scope',
+          'status',
+          'notes',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(resourceId) && isAdmin();
+    }
+
+    // 5. Question Overrides (Public read for curated topical index, Admin-only write)
+    match /questionOverrides/{questionId} {
+      allow get: if isValidId(questionId);
+      allow list: if resource.data.publicationStatus in ['AUTHORISED', 'REFERENCE_ONLY'] || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(questionId)
+        && isValidQuestionOverride(incoming(), questionId)
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(questionId)
+        && isValidQuestionOverride(incoming(), questionId)
+        && incoming().questionId == existing().questionId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'topicId',
+          'topicIds',
+          'subtopic',
+          'marks',
+          'msPageNumber',
+          'msEndPageNumber',
+          'msMatched',
+          'syllabusStatus',
+          'contentOrigin',
+          'verificationStatus',
+          'publicationStatus',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(questionId) && isAdmin();
+    }
+
+    // 6. Question Issue Reports (Verified students create & view own; Admins triage & resolve)
+    match /questionReports/{reportId} {
+      allow get: if isSignedIn()
+        && isValidId(reportId)
+        && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterUid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidQuestionReport(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'OPEN'
+        && incoming().resolutionNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidQuestionReport(incoming())
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'resolutionNote',
+          'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(reportId) && isAdmin();
+    }
+
+    // 7. Processing Jobs (Admin-only)
+    match /processingJobs/{jobId} {
+      allow get: if isVerifiedUser() && isValidId(jobId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidProcessingJob(incoming(), jobId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidProcessingJob(incoming(), jobId)
+        && incoming().jobId == existing().jobId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'attempts',
+          'questionsExtracted',
+          'uncertainCount',
+          'errorMessage',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(jobId) && isAdmin();
+    }
+
+    // 8. Usage Events (Verified student append own event; Admin read for genuine analytics)
+    match /usageEvents/{eventId} {
+      allow get: if isVerifiedUser() && isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidUsageEvent(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(eventId) && isAdmin();
+    }
+  }
+}

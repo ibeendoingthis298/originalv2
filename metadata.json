@@ -1,0 +1,8 @@
+{
+  "name": "Syllabex",
+  "description": "Cambridge International AS \u0026 A-Level topical and yearly past paper archive with split-screen Question Paper and Mark Scheme viewing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

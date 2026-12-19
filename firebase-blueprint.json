@@ -1,0 +1,612 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student or administrator account profile with qualification and subject preferences (PII-isolated).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["O_LEVEL", "IGCSE", "AS_LEVEL", "A_LEVEL", "UNSET"]
+        },
+        "selectedSubjects": {
+          "type": "array",
+          "description": "Up to 20 selected Cambridge syllabus codes."
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "qualification",
+        "selectedSubjects",
+        "onboardingCompleted",
+        "theme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserBookmark": {
+      "title": "UserBookmark",
+      "description": "Bookmarked past paper or topical question stored under a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["QUESTION", "PAPER"]
+        },
+        "subjectCode": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "meta": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "itemId", "itemType", "subjectCode", "title", "meta", "createdAt"]
+    },
+    "QuestionAttempt": {
+      "title": "QuestionAttempt",
+      "description": "Student attempt or completion record for an indexed question or paper.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "questionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subjectCode": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "topicId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ATTEMPTED", "COMPLETED"]
+        },
+        "selectedOption": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "isCorrect": {
+          "type": "boolean"
+        },
+        "marksEarned": {
+          "type": "number"
+        },
+        "marksPossible": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "questionId", "subjectCode", "topicId", "status", "updatedAt"]
+    },
+    "PracticeTestSession": {
+      "title": "PracticeTestSession",
+      "description": "Saved practice test built from verified questions with optional timer and auto-marking results.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "qualification": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "subjectCode": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "topicIds": {
+          "type": "array"
+        },
+        "questionIds": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["IN_PROGRESS", "COMPLETED"]
+        },
+        "timedSeconds": {
+          "type": "number"
+        },
+        "elapsedSeconds": {
+          "type": "number"
+        },
+        "scoreEarned": {
+          "type": "number"
+        },
+        "scorePossible": {
+          "type": "number"
+        },
+        "correctCount": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "answers": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "qualification",
+        "subjectCode",
+        "topicIds",
+        "questionIds",
+        "status",
+        "timedSeconds",
+        "elapsedSeconds",
+        "scoreEarned",
+        "scorePossible",
+        "correctCount",
+        "totalQuestions",
+        "answers",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Explicitly authorised platform administrator record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "SyllabusConfig": {
+      "title": "SyllabusConfig",
+      "description": "Admin-managed qualification subject and syllabus topic tree configuration.",
+      "type": "object",
+      "properties": {
+        "subjectCode": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "qualification": {
+          "type": "string",
+          "enum": ["O_LEVEL", "IGCSE", "AS_LEVEL", "A_LEVEL"]
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "levelBreakdown": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "topics": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 254
+        }
+      },
+      "required": [
+        "subjectCode",
+        "qualification",
+        "name",
+        "levelBreakdown",
+        "description",
+        "active",
+        "topics",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "PublicationRule": {
+      "title": "PublicationRule",
+      "description": "Copyright and publication-rights governance rule for a subject, paper, or question.",
+      "type": "object",
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["SUBJECT", "PAPER", "QUESTION"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["AUTHORISED", "REFERENCE_ONLY", "RESTRICTED"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 254
+        }
+      },
+      "required": ["resourceId", "scope", "status", "notes", "updatedAt", "updatedBy"]
+    },
+    "QuestionOverride": {
+      "title": "QuestionOverride",
+      "description": "Admin-verified topical classification, multi-topic tags, marks, MS reference, and syllabus status overlay.",
+      "type": "object",
+      "properties": {
+        "questionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "topicIds": {
+          "type": "array"
+        },
+        "subtopic": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "marks": {
+          "type": "number"
+        },
+        "msPageNumber": {
+          "type": "number"
+        },
+        "msEndPageNumber": {
+          "type": "number"
+        },
+        "msMatched": {
+          "type": "boolean"
+        },
+        "syllabusStatus": {
+          "type": "string",
+          "enum": ["CURRENT", "LEGACY_SYLLABUS"]
+        },
+        "contentOrigin": {
+          "type": "string",
+          "enum": ["AUTHENTIC_PAST_PAPER", "ORIGINAL_PRACTICE"]
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["VERIFIED", "NEEDS_REVIEW", "PENDING_VERIFICATION", "AWAITING_TOPIC_VERIFICATION"]
+        },
+        "publicationStatus": {
+          "type": "string",
+          "enum": ["AUTHORISED", "REFERENCE_ONLY", "RESTRICTED"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 254
+        }
+      },
+      "required": [
+        "questionId",
+        "topicId",
+        "topicIds",
+        "subtopic",
+        "msPageNumber",
+        "msMatched",
+        "syllabusStatus",
+        "contentOrigin",
+        "verificationStatus",
+        "publicationStatus",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "QuestionReport": {
+      "title": "QuestionReport",
+      "description": "Student-submitted report for a question, mark scheme, or platform issue.",
+      "type": "object",
+      "properties": {
+        "reporterUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "resourceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "resourceType": {
+          "type": "string",
+          "enum": ["QUESTION", "PAPER", "PLATFORM"]
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "WRONG_TOPIC",
+            "WRONG_MARK_SCHEME",
+            "MISSING_DIAGRAM",
+            "COPYRIGHT_CONCERN",
+            "BROKEN_FILE",
+            "OTHER"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "RESOLVED", "DISMISSED"]
+        },
+        "resolutionNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reporterUid",
+        "reporterEmail",
+        "resourceId",
+        "resourceType",
+        "category",
+        "description",
+        "status",
+        "resolutionNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProcessingJob": {
+      "title": "ProcessingJob",
+      "description": "Persistent file upload and topical indexing job state with retry history.",
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "subjectCode": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "status": {
+          "type": "string",
+          "enum": ["QUEUED", "PROCESSING", "COMPLETED", "FAILED", "DUPLICATE"]
+        },
+        "attempts": {
+          "type": "number"
+        },
+        "questionsExtracted": {
+          "type": "number"
+        },
+        "uncertainCount": {
+          "type": "number"
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "jobId",
+        "fileName",
+        "subjectCode",
+        "status",
+        "attempts",
+        "questionsExtracted",
+        "uncertainCount",
+        "errorMessage",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsageEvent": {
+      "title": "UsageEvent",
+      "description": "Minimal privacy-safe student study event for genuine platform analytics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["VIEW_PAPER", "VIEW_QUESTION", "COMPLETE_TEST", "SEARCH"]
+        },
+        "subjectCode": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "eventType", "subjectCode", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "PII-isolated user account profiles and study preferences."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/UserBookmark" },
+      "description": "Per-user bookmarked questions and yearly papers."
+    },
+    "/users/{userId}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuestionAttempt" },
+      "description": "Per-user attempted and completed question records."
+    },
+    "/users/{userId}/practiceTests/{testId}": {
+      "schema": { "$ref": "#/entities/PracticeTestSession" },
+      "description": "Per-user practice tests with timer state and topic results."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Verified administrator role registry."
+    },
+    "/syllabusConfig/{subjectCode}": {
+      "schema": { "$ref": "#/entities/SyllabusConfig" },
+      "description": "Admin-managed qualification subjects and syllabus topic definitions."
+    },
+    "/publicationRules/{resourceId}": {
+      "schema": { "$ref": "#/entities/PublicationRule" },
+      "description": "Copyright and publication status governance overrides."
+    },
+    "/questionOverrides/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionOverride" },
+      "description": "Admin-curated topical classifications, marks, MS refs, and verification state."
+    },
+    "/questionReports/{reportId}": {
+      "schema": { "$ref": "#/entities/QuestionReport" },
+      "description": "Student-submitted question, mark scheme, and platform issue reports."
+    },
+    "/processingJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/ProcessingJob" },
+      "description": "Persistent document upload and indexing job log."
+    },
+    "/usageEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/UsageEvent" },
+      "description": "Genuine usage telemetry events for admin analytics."
+    }
+  }
+}
